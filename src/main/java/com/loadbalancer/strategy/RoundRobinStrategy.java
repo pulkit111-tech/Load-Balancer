@@ -13,7 +13,15 @@ public class RoundRobinStrategy implements LoadBalancerStrategy{
 
     @Override
     public Server selectServer(List<Server> servers){
-        int pos = Math.floorMod(index.getAndIncrement(),servers.size());  //rounding to the next server
-        return servers.get(pos);
+        int n = servers.size();
+        if(servers.isEmpty())return null;
+        for(int k=0;k<n;k++){  //trying for every server if any one is active
+            int pos = Math.floorMod(index.getAndIncrement(),n);  //rounding to the next server by taking the result of idx % server.size();
+            if(servers.get(pos).isAlive())
+                return servers.get(pos);
+        }
+
+        //if all nodes are unhealthy or no server is present
+        return null;
     }
 }

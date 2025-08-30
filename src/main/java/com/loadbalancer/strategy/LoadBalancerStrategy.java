@@ -8,6 +8,6 @@ import java.util.List;
  * Different algorithms implement this interface.
  */
 public interface LoadBalancerStrategy {
-    //Fucnction
+    //Abstract function to select server from the list that is coming from loadBalancer <-- main
     Server selectServer(List<Server> servers);
 }

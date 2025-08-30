@@ -3,29 +3,54 @@ import com.loadbalancer.model.Server;
 
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
-public class HealthChecker implements Runnable{
-    private List<Server> servers;
-    private Random random = new Random();
 
-    public HealthChecker(List<Server> servers){
-        this.servers = servers;
+/**
+ * Periodically checks each backend node and updates ServerNode.setHealthy().
+
+ * We keep the check lightweight: call a simulated /health by asking node.isActive()
+ * or by running a quick ping method. Since backends are simulated, we will simulate a small
+ * "ping" decision based on a heuristic: if activeConnections too high, mark unhealthy temporarily.
+
+ * In the real HTTP version (v4) we'll do an actual HTTP GET to node.url()/health and set based on response.
+ */
+public class HealthChecker{
+    private final ScheduledExecutorService scheduler;
+    int checkIntervalMs;
+    public HealthChecker(int checkInterval){
+        this.checkIntervalMs = checkInterval;
+        scheduler = Executors.newSingleThreadScheduledExecutor(r->new Thread(r,"health-checker"));
     }
 
-    @Override
-    public void run(){
-        while(true){
+    //Start periodic health checks
+    public void start(List<Server> servers){
+        scheduler.scheduleAtFixedRate(()->{
             for(Server server: servers){
-                // Randomly simulate server health (70% chance alive)
-                boolean alive = random.nextInt(10)<7;
-                server.setAlive(alive);
-                System.out.println("[Health Checker] "+ server.getName() + " is "+(alive?"Up":"Down"));
+                boolean up = quickCheck(server);
+                server.setAlive(up);
             }
-            try{
-                Thread.sleep(3000); //health check every 3 seconds.
-            }catch(InterruptedException e){
-                e.printStackTrace();
-            }
-        }
+        },0,checkIntervalMs,TimeUnit.MILLISECONDS);
     }
+
+    /*
+     * Basic quick-check strategy for simulated backends:
+     * - If node currently has huge active connections, mark unhealthy (simulates overloaded).
+     * - Otherwise, probabilistically mark unhealthy rarely to simulate flakiness.
+     *
+     * Replace with real HTTP ping in later versions.
+     */
+    private boolean quickCheck(Server server){
+        if(server.getActiveConnections()>=20)return false;
+
+        int r = (int)(Math.random()*100);
+        return r!=0;
+    }
+
+    public void stop(){
+        scheduler.shutdown();
+    }
+
 }

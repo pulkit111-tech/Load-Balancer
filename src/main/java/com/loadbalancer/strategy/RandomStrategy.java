@@ -11,7 +11,10 @@ import java.util.concurrent.ThreadLocalRandom;
 public class RandomStrategy implements LoadBalancerStrategy{
     @Override
     public Server selectServer(List<Server> servers){
-        int idx = ThreadLocalRandom.current().nextInt(servers.size());
-        return servers.get(idx);
+        return servers.stream().filter(Server::isAlive).
+                skip(ThreadLocalRandom.current().nextInt(
+                        (int)servers.stream().filter(Server::isAlive).count())).findFirst().
+                orElseThrow(()->new RuntimeException("All the servers are dead"));
+
     }
 }
